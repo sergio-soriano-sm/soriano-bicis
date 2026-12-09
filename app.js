@@ -59,7 +59,17 @@ const saleFormula = '=INDEX(E:E,ROW())*INDEX(F:F,ROW())';
 
 /* ---------- autenticación (Google Identity Services) ---------- */
 class Auth {
-  constructor() { this.token = null; this.exp = 0; this.email = null; try { this.hint = localStorage.getItem('hint'); } catch { this.hint = null; } }
+  constructor() {
+    this.token = null; this.exp = 0; this.email = null;
+    try {
+      this.hint = localStorage.getItem('hint');
+      const s = JSON.parse(localStorage.getItem('auth') || 'null');
+      if (s && s.email) { this.email = s.email; if (s.exp > Date.now()) { this.token = s.token; this.exp = s.exp; } }
+    } catch { this.hint = null; }
+  }
+  valid() { return !!this.token && Date.now() < this.exp; }
+  save() { try { localStorage.setItem('auth', JSON.stringify({ token: this.token, exp: this.exp, email: this.email })); } catch {} }
+  forget() { this.token = null; this.exp = 0; this.save(); }
   init() {
     return new Promise((res, rej) => {
       const t0 = Date.now();
@@ -81,24 +91,31 @@ class Auth {
     return new Promise((res, rej) => {
       this.client.callback = (r) => {
         if (r.error) return rej(new Error(r.error_description || r.error));
-        this.token = r.access_token; this.exp = Date.now() + (Number(r.expires_in) - 60) * 1000; res(this.token);
+        this.token = r.access_token; this.exp = Date.now() + (Number(r.expires_in) - 60) * 1000;
+        if (this.email) this.save();
+        res(this.token);
       };
       this._onError = (e) => rej(new Error(e.type === 'popup_closed' ? 'Se cerró la ventana de Google.' : (e.message || e.type)));
       this.client.requestAccessToken({ prompt, login_hint: this.hint || undefined });
     });
   }
-  async getToken() { if (this.token && Date.now() < this.exp) return this.token; return this.request(''); }
+  async getToken() {
+    if (this.valid()) return this.token;
+    if (!this.client) await this.init();
+    return this.request('');
+  }
   async signIn() {
     await this.request(this.hint ? '' : 'select_account');
     const r = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + this.token } });
     const j = await r.json();
     this.email = j.email || 'cuenta Google'; this.hint = j.email;
     try { localStorage.setItem('hint', j.email); } catch {}
+    this.save();
   }
   signOut() {
-    if (this.token) google.accounts.oauth2.revoke(this.token, () => {});
-    this.token = null; this.email = null; this.hint = null;
-    try { localStorage.removeItem('hint'); } catch {}
+    if (this.token && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(this.token, () => {});
+    this.token = null; this.exp = 0; this.email = null; this.hint = null;
+    try { ['hint', 'auth', 'data'].forEach((k) => localStorage.removeItem(k)); } catch {}
   }
 }
 
@@ -110,7 +127,7 @@ class SheetsStore {
     const res = await fetch(this.base + path, { ...opts, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' } });
     if (!res.ok) {
       let msg = ''; try { msg = (await res.json()).error.message; } catch {}
-      if (res.status === 401) { this.auth.token = null; msg = 'La sesión expiró. Toca recargar para continuar.'; }
+      if (res.status === 401) { this.auth.forget(); msg = 'La sesión expiró. Toca Actualizar para continuar.'; }
       if (res.status === 403) msg = opts.method === 'POST' || opts.method === 'PUT'
         ? 'Tu cuenta solo tiene permiso de lectura en la hoja.'
         : 'Tu cuenta no tiene acceso a la hoja. Pide al titular que la comparta contigo.';
@@ -300,11 +317,16 @@ async function reload(quiet = false) {
   try {
     const d = await store.load();
     state.products = d.products; state.sales = d.sales; state.loaded = true;
+    if (!DEMO) {
+      try { localStorage.setItem('data', JSON.stringify({ products: d.products, sales: d.sales, at: Date.now(), email: auth.email })); } catch {}
+      $('#staleBar').hidden = true;
+    }
     render();
     if (!quiet) toast('Datos actualizados');
   } catch (e) {
     toast(e.message, true);
     if (!state.loaded) showLogin(e.message);
+    else if (!DEMO) { $('#staleMsg').textContent = 'No se pudieron actualizar los datos.'; $('#staleBar').hidden = false; }
   } finally { btn.classList.remove('spin'); }
 }
 
@@ -581,8 +603,26 @@ $('#btnUser').onclick = () => {
   openModal(`<p class="modal-title">Cuenta</p><p>${esc(auth.email)}</p>
     <div class="actions"><button class="btn" id="uCancel">Cerrar</button><button class="btn danger" id="uOut">Cerrar sesión</button></div>`);
   $('#uCancel').onclick = closeModal;
-  $('#uOut').onclick = () => { auth.signOut(); closeModal(); state.loaded = false; showLogin(); };
+  $('#uOut').onclick = () => { auth.signOut(); closeModal(); state.loaded = false; $('#staleBar').hidden = true; showLogin(); };
 };
+$('#btnStale').onclick = () => reload();
+
+// Al abrir: si ya hubo sesión, mostrar los últimos datos al tiro y actualizar.
+// Si el permiso de Google (dura 1 h) venció, se renueva al tocar "Actualizar" o al hacer cualquier cambio.
+function resume() {
+  if (!auth.email) return false;
+  let cached = null;
+  try { cached = JSON.parse(localStorage.getItem('data') || 'null'); } catch {}
+  if (cached && cached.email !== auth.email) cached = null;
+  if (!cached && !auth.valid()) return false;
+  afterLogin();
+  if (cached) { state.products = cached.products; state.sales = cached.sales; state.loaded = true; render(); }
+  if (auth.valid()) { reload(true); return true; }
+  const mins = Math.round((Date.now() - cached.at) / 60000);
+  $('#staleMsg').textContent = `Datos de hace ${mins < 60 ? mins + ' min' : Math.round(mins / 60) + ' h'}.`;
+  $('#staleBar').hidden = false;
+  return true;
+}
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
@@ -590,6 +630,6 @@ if (DEMO) {
   $('#demoBadge').hidden = false;
   afterLogin();
   reload(true);
-} else {
+} else if (!resume()) {
   showLogin();
 }

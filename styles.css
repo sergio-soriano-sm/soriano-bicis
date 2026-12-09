@@ -71,6 +71,12 @@ button, input, select { font: inherit; color: inherit; }
   padding: 4px 10px; font-size: 13px; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
 }
 
+.stale {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  max-width: 820px; margin: 10px auto 0; padding: 8px 12px; width: calc(100% - 32px);
+  background: var(--warn-soft); border: 1px solid var(--warn); border-radius: 12px; font-size: 14px;
+}
+.stale .btn { padding: 6px 12px; }
 .view { padding: 12px 16px calc(84px + env(safe-area-inset-bottom)); max-width: 820px; margin: 0 auto; }
 
 .login { text-align: center; padding: 48px 8px; }
