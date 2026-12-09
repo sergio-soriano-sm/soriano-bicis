@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Inventario Narciso</title>
+  <meta name="theme-color" content="#1f6f4a">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Inventario">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="icons/icon-192.png" alt="" width="28" height="28">
+      <span>Inventario</span>
+      <span id="demoBadge" class="badge warn" hidden>DEMO</span>
+    </div>
+    <div class="top-actions">
+      <button id="btnReload" class="icon-btn" title="Recargar datos" aria-label="Recargar datos" hidden>
+        <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg>
+      </button>
+      <button id="btnUser" class="user-btn" hidden></button>
+    </div>
+  </header>
+
+  <main id="view" class="view">
+    <section id="login" class="login">
+      <img src="icons/icon-512.png" alt="" width="96" height="96">
+      <h1>Inventario de repuestos</h1>
+      <p class="muted">Entra con tu cuenta de Google. Solo las cuentas con acceso a la hoja pueden ver o editar.</p>
+      <button id="btnLogin" class="btn primary big">Entrar con Google</button>
+      <p id="loginMsg" class="error"></p>
+    </section>
+  </main>
+
+  <nav id="tabs" class="tabs" hidden>
+    <button data-tab="inv" class="active">
+      <svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 4h18v4H3zm1 5h16v11H4zm5 2v2h6v-2z"/></svg>
+      <span>Inventario</span>
+    </button>
+    <button data-tab="sales">
+      <svg viewBox="0 0 24 24"><path fill="currentColor" d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4M1 2v2h2l3.6 7.59-1.35 2.45A2 2 0 0 0 7 17h12v-2H7.42a.25.25 0 0 1-.22-.37L8.1 13h7.45a2 2 0 0 0 1.75-1.03L20.88 5H5.21l-.94-2zm16 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4"/></svg>
+      <span>Ventas</span>
+    </button>
+    <button data-tab="sum">
+      <svg viewBox="0 0 24 24"><path fill="currentColor" d="M5 9h3v11H5zm5.5-5h3v16h-3zM16 13h3v7h-3z"/></svg>
+      <span>Resumen</span>
+    </button>
+  </nav>
+
+  <dialog id="modal"><div id="modalBody"></div></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="app.js"></script>
+</body>
+</html>
