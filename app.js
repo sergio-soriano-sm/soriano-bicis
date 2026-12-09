@@ -291,8 +291,7 @@ class DemoStore {
     await this.wait(); let moved = 0, negative = 0;
     for (const p of this.products.filter((q) => q.sold > 0)) {
       this.sales.push({ row: 0, date: p.soldDate ?? todaySerial(), n: p.n, name: p.name, cat: p.cat, qty: p.sold, price: p.soldPrice ?? p.avg, total: p.sold * (p.soldPrice ?? p.avg), by });
-      p.qty -= p.sold; if (p.qty < 0) negative++; p.sold = p.soldPrice = p.soldDate = null; moved++;
-    }
+      p.qty -= p.sold; if (p.qty < 0) negative++; p.sold = p.soldPrice = p.soldDate = null; moved++;    }
     this.renumberSales(); return { moved, negative };
   }
 }
@@ -553,12 +552,23 @@ function renderSales() {
   $('#view').querySelectorAll('[data-row]').forEach((b) => { b.onclick = () => confirmVoid(state.sales.find((s) => s.row === +b.dataset.row)); });
 }
 
+// El N° identifica al producto aunque se le cambie el nombre; el nombre es solo respaldo.
+function productForSale(s) {
+  const byN = s.n != null ? state.products.filter((x) => x.n === s.n) : [];
+  if (byN.length === 1) return byN[0];
+  const byName = state.products.filter((x) => norm(x.name) === norm(s.name));
+  if (byName.length === 1) return byName[0];
+  return byN.find((x) => norm(x.name) === norm(s.name)) || null;
+}
+
 function confirmVoid(s) {
-  const p = state.products.find((x) => x.name === s.name && (s.n == null || x.n === s.n)) || state.products.find((x) => x.name === s.name);
+  const p = productForSale(s);
+  const renamed = p && norm(p.name) !== norm(s.name);
   openModal(`
     <p class="modal-title">¿Anular esta venta?</p>
     <p>${esc(s.name)}<br><span class="muted small">${showDate(s.date)} · ${s.qty} × ${fmt(s.price)} = ${fmt(s.total)}</span></p>
-    ${p ? `<p class="small">Se borra de "Ventas" y el stock vuelve de ${p.qty} a ${p.qty + s.qty}.</p>`
+    ${renamed ? `<p class="small muted">En el inventario este producto ahora se llama "${esc(p.name)}".</p>` : ''}
+    ${p ? `<p class="small">Se borra de "Ventas" y el stock de "${esc(p.name)}" vuelve de ${p.qty} a ${p.qty + s.qty}.</p>`
         : '<p class="error small">El producto ya no existe en el listado; anula esta venta a mano en la hoja.</p>'}
     <div class="actions"><button class="btn" id="vCancel">Cancelar</button><button class="btn danger" id="vOk" ${p ? '' : 'disabled'}>Anular</button></div>`);
   $('#vCancel').onclick = closeModal;
